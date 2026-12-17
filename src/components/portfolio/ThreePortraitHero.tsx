@@ -174,12 +174,14 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
 
   // Drag interaction refs to communicate with 60fps loop
   const isDraggingRef = useRef(false);
+  const activePointerIdRef = useRef<number | null>(null);
   const dragStartXRef = useRef(0);
   const currentAngleRef = useRef(0); // in radians
   const targetAngleRef = useRef(0); // in radians
   const displacementUniformRef = useRef<{ value: number }>({ value: 0.45 });
   const mouseTargetRef = useRef({ x: 0, y: 0 });
   const mouseCurrentRef = useRef({ x: 0, y: 0 });
+  const gyroPermissionRequestedRef = useRef(false);
 
   // Master Three.js Scene Setup
   useEffect(() => {
@@ -218,10 +220,18 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
       powerPreference: "high-performance",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
+    renderer.domElement.style.touchAction = "pan-y";
+    renderer.domElement.style.display = "block";
     container.appendChild(renderer.domElement);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setFallbackActive(true);
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
 
     // Studio Lighting
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.1);
@@ -460,63 +470,66 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
         window.removeEventListener("deviceorientation", onDeviceOrientation);
       }
       window.removeEventListener("resize", handleResize);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       cancelAnimationFrame(animationFrameId);
 
-      if (container && renderer.domElement) {
+      if (container && renderer.domElement && renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
       renderer.dispose();
     };
   }, [imageSrc, depthSrc]);
 
-  // Interactive Drag & Touch Handlers (Works on Desktop Mouse & Mobile iPhone/Android Touch)
-  const handlePointerDown = (e: React.PointerEvent) => {
+  // Interactive Drag Handlers (Unified Pointer Events for Desktop Mouse, iPhone & Android Touch)
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary) return;
     isDraggingRef.current = true;
+    activePointerIdRef.current = e.pointerId;
     dragStartXRef.current = e.clientX;
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDraggingRef.current) return;
-    const deltaX = e.clientX - dragStartXRef.current;
-    targetAngleRef.current += deltaX * 0.007; // Smooth angular delta
-    dragStartXRef.current = e.clientX;
-  };
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    isDraggingRef.current = false;
     try {
-      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
+
+    // Request iOS 13+ DeviceOrientation permission on first user tap/drag
+    if (!gyroPermissionRequestedRef.current && typeof window !== "undefined") {
+      gyroPermissionRequestedRef.current = true;
+      const DeviceOrientationEvt = window.DeviceOrientationEvent as unknown as {
+        requestPermission?: () => Promise<"granted" | "denied">;
+      };
+      if (DeviceOrientationEvt && typeof DeviceOrientationEvt.requestPermission === "function") {
+        DeviceOrientationEvt.requestPermission().catch(() => {});
+      }
+    }
   };
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    isDraggingRef.current = true;
-    dragStartXRef.current = e.touches[0].clientX;
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current || activePointerIdRef.current !== e.pointerId) return;
+    const deltaX = e.clientX - dragStartXRef.current;
+    const sensitivity = e.pointerType === "touch" ? 0.01 : 0.007;
+    targetAngleRef.current += deltaX * sensitivity;
+    dragStartXRef.current = e.clientX;
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDraggingRef.current) return;
-    const deltaX = e.touches[0].clientX - dragStartXRef.current;
-    targetAngleRef.current += deltaX * 0.009;
-    dragStartXRef.current = e.touches[0].clientX;
-  };
-
-  const handleTouchEnd = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerIdRef.current !== null && activePointerIdRef.current !== e.pointerId) return;
     isDraggingRef.current = false;
+    activePointerIdRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {}
   };
 
   return (
     <div className="relative w-full flex items-center justify-center select-none overflow-hidden">
       {/* 3D Depth Canvas Stage with Ambient Glow */}
       <div
-        className="relative w-full max-w-[340px] sm:max-w-[420px] md:max-w-[480px] h-[380px] sm:h-[460px] md:h-[580px] lg:h-[650px] flex items-center justify-center cursor-grab active:cursor-grabbing group touch-pan-y"
+        className="relative w-full max-w-[340px] sm:max-w-[420px] md:max-w-[480px] h-[380px] sm:h-[460px] md:h-[580px] lg:h-[650px] flex items-center justify-center cursor-grab active:cursor-grabbing group touch-pan-y select-none"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
+        onPointerCancel={handlePointerUp}
         data-cursor="Rotate"
       >
         {/* Luxury Background Halo (Warm Champagne Gold & Soft Cyber Cyan) */}

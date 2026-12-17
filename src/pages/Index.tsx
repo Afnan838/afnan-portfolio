@@ -18,7 +18,7 @@ const Index = () => {
   const [loadingComplete, setLoadingComplete] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#070709] text-foreground relative selection:bg-primary/20 selection:text-primary">
+    <div className="min-h-screen bg-[#070709] text-foreground relative overflow-x-hidden selection:bg-primary/20 selection:text-primary">
       {/* Custom Magnetic Cursor */}
       <CustomCursor />
 
