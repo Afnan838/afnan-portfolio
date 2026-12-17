@@ -178,10 +178,11 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
   const dragStartXRef = useRef(0);
   const currentAngleRef = useRef(0); // in radians
   const targetAngleRef = useRef(0); // in radians
-  const displacementUniformRef = useRef<{ value: number }>({ value: 0.45 });
+  const displacementUniformRef = useRef<{ value: number }>({ value: 0.30 });
   const mouseTargetRef = useRef({ x: 0, y: 0 });
   const mouseCurrentRef = useRef({ x: 0, y: 0 });
   const gyroPermissionRequestedRef = useRef(false);
+  const gyroOriginRef = useRef<{ beta: number; gamma: number } | null>(null);
 
   // Master Three.js Scene Setup
   useEffect(() => {
@@ -210,9 +211,9 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
 
     const scene = new THREE.Scene();
     const isMobile = width < 768;
-    const fov = isMobile ? 46 : 40;
+    const fov = isMobile ? 42 : 39;
     const camera = new THREE.PerspectiveCamera(fov, width / height, 0.1, 100);
-    camera.position.set(0, 0, isMobile ? 5.1 : 4.9);
+    camera.position.set(0, 0, isMobile ? 4.45 : 4.75);
 
     const renderer = new THREE.WebGLRenderer({
       alpha: true,
@@ -220,9 +221,8 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
       powerPreference: "high-performance",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+    renderer.toneMapping = THREE.NoToneMapping;
     renderer.domElement.style.touchAction = "pan-y";
     renderer.domElement.style.display = "block";
     container.appendChild(renderer.domElement);
@@ -299,30 +299,20 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
       varying float vDepth;
 
       void main() {
-        // Multi-layer depth parallax
-        vec2 parallaxOffset = uMouse * (vDepth - 0.45) * 0.038;
-        vec2 uv = clamp(vUv - parallaxOffset, 0.001, 0.999);
+        // Sample directly at vUv for razor-sharp facial/fabric clarity with zero UV smearing
+        vec4 color = texture2D(uTexture, vUv);
 
-        vec4 color = texture2D(uTexture, uv);
+        // Clean alpha discard while preserving smooth bottom fade
+        if (color.a < 0.04) discard;
 
-        // Alpha discard for razor-sharp edges
-        if (color.a < 0.05) discard;
-
-        // Studio Dual Rim Lighting
+        // Subtle grazing-angle studio rim accent only (never washes out center photo)
         vec3 viewDir = normalize(vViewPosition);
         float rim = 1.0 - max(dot(viewDir, vNormal), 0.0);
-        rim = pow(rim, 2.2);
+        rim = pow(rim, 3.0);
 
-        vec3 goldRim = vec3(0.96, 0.68, 0.18) * rim * 0.7 * vDepth * max(-vNormal.x + 0.35, 0.0);
-        vec3 cyanRim = vec3(0.24, 0.78, 0.98) * rim * 0.45 * vDepth * max(vNormal.x + 0.35, 0.0);
-        vec3 rimColor = goldRim + cyanRim;
+        vec3 goldRim = vec3(0.96, 0.68, 0.18) * rim * 0.28 * vDepth;
 
-        // Dynamic light specular reflection on suit fabric and watch
-        vec2 lightDir = normalize(vec2(0.5, 0.5) - uMouse);
-        float spec = max(dot(normalize(vec3(lightDir, 0.65)), vNormal), 0.0);
-        vec3 specColor = vec3(1.0, 0.95, 0.85) * pow(spec, 9.0) * 0.24 * vDepth;
-
-        gl_FragColor = vec4(color.rgb + rimColor + specColor, color.a);
+        gl_FragColor = vec4(clamp(color.rgb + goldRim, 0.0, 1.0), color.a);
       }
     `;
 
@@ -336,13 +326,15 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
       textureLoader.loadAsync(depthSrc),
     ])
       .then(([diffuseTex, depthTex]) => {
-        diffuseTex.generateMipmaps = true;
-        diffuseTex.minFilter = THREE.LinearMipmapLinearFilter;
+        // Disable mipmap softening on hero portrait and maximize anisotropic sharpness
+        diffuseTex.generateMipmaps = false;
+        diffuseTex.minFilter = THREE.LinearFilter;
         diffuseTex.magFilter = THREE.LinearFilter;
+        diffuseTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         depthTex.generateMipmaps = true;
 
         const aspect = diffuseTex.image.width / diffuseTex.image.height;
-        const planeHeight = 3.65;
+        const planeHeight = 3.72;
         const planeWidth = planeHeight * aspect;
 
         // Front 3D Depth Displaced Plane
@@ -394,10 +386,14 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
     };
 
     // Gyroscope / Device orientation support for mobile viewing (iPhone & Android)
+    // Calibrated to the user's resting hold angle so the portrait starts centered & crisp
     const onDeviceOrientation = (e: DeviceOrientationEvent) => {
       if (e.gamma !== null && e.beta !== null) {
-        const gx = Math.min(Math.max(e.gamma / 22, -1), 1);
-        const gy = Math.min(Math.max((e.beta - 45) / 22, -1), 1);
+        if (!gyroOriginRef.current) {
+          gyroOriginRef.current = { beta: e.beta, gamma: e.gamma };
+        }
+        const gx = Math.min(Math.max((e.gamma - gyroOriginRef.current.gamma) / 28, -0.45), 0.45);
+        const gy = Math.min(Math.max((e.beta - gyroOriginRef.current.beta) / 28, -0.45), 0.45);
         mouseTargetRef.current = { x: gx, y: gy };
       }
     };
@@ -455,10 +451,11 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
       const w = container.clientWidth;
       const h = container.clientHeight;
       const isMobileNow = w < 768;
-      camera.fov = isMobileNow ? 46 : 40;
-      camera.position.z = isMobileNow ? 5.1 : 4.9;
+      camera.fov = isMobileNow ? 42 : 39;
+      camera.position.z = isMobileNow ? 4.45 : 4.75;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
       renderer.setSize(w, h);
     };
 
@@ -525,7 +522,7 @@ export const ThreePortraitHero: React.FC<ThreePortraitHeroProps> = ({
     <div className="relative w-full flex items-center justify-center select-none overflow-hidden">
       {/* 3D Depth Canvas Stage with Ambient Glow */}
       <div
-        className="relative w-full max-w-[340px] sm:max-w-[420px] md:max-w-[480px] h-[380px] sm:h-[460px] md:h-[580px] lg:h-[650px] flex items-center justify-center cursor-grab active:cursor-grabbing group touch-pan-y select-none"
+        className="relative w-full max-w-[360px] sm:max-w-[440px] md:max-w-[480px] h-[430px] sm:h-[490px] md:h-[580px] lg:h-[650px] flex items-center justify-center cursor-grab active:cursor-grabbing group touch-pan-y select-none"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
