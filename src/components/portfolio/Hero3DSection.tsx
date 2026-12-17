@@ -1,20 +1,11 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Download, Sparkles, Terminal, ShieldCheck, Lock, ExternalLink } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/hooks/useAuth";
+import { ArrowUpRight, Download } from "lucide-react";
 import ThreePortraitHero from "./ThreePortraitHero";
 
 export const Hero3DSection: React.FC = () => {
-  const navigate = useNavigate();
-  const { user, isAdmin } = useAuth();
-
   const scrollToProjects = () => {
     document.querySelector("#projects")?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const goToAdmin = () => {
-    navigate(user && isAdmin ? "/admin" : "/login");
   };
 
   return (
@@ -37,7 +28,7 @@ export const Hero3DSection: React.FC = () => {
               LEFT COLUMN: TYPOGRAPHY, STATEMENTS & CTAS (7 COLS)
              ========================================================= */}
           <div className="lg:col-span-6 xl:col-span-7 space-y-7 text-left">
-            {/* Status & Availability Badges */}
+            {/* Status & Availability Badge */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -50,17 +41,6 @@ export const Hero3DSection: React.FC = () => {
                 <span className="text-white/20">|</span>
                 <span className="text-amber-400 font-semibold">DevOps • Full Stack • AI</span>
               </div>
-
-              {/* Admin Access Quick Pill */}
-              <button
-                onClick={goToAdmin}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-mono text-amber-300 transition-all hover:scale-105"
-                title="Admin Access (Password: 1234)"
-                data-cursor="Admin"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                <span>{user && isAdmin ? "Admin: Mohammed Afnan" : "Admin Access"}</span>
-              </button>
             </motion.div>
 
             {/* Main Name Heading with Staggered Entrance */}
@@ -123,24 +103,14 @@ export const Hero3DSection: React.FC = () => {
               </button>
 
               <a
-                href="/Mohammed Afnan.cert.pdf"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/resume.pdf"
+                download="Mohammed_Afnan_Resume.pdf"
                 className="px-6 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-display font-semibold text-sm transition-all flex items-center gap-2 hover:scale-[1.03]"
                 data-cursor="Resume"
               >
                 <Download className="w-4 h-4 text-amber-400" />
                 <span>Download Resume</span>
               </a>
-
-              <button
-                onClick={goToAdmin}
-                className="px-4 py-3.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 font-mono text-xs transition-all flex items-center gap-2"
-                data-cursor="Admin"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Admin Login</span>
-              </button>
             </motion.div>
 
             {/* Quick Tech Badges including DevOps */}

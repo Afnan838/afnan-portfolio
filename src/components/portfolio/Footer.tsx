@@ -25,16 +25,9 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Center: Philosophy & Admin Link */}
+          {/* Center: Philosophy */}
           <div className="flex items-center gap-3 text-xs font-mono text-muted-foreground/80 text-center">
             <span>Built with curiosity + code</span>
-            <span className="text-white/20">•</span>
-            <a
-              href="/login"
-              className="text-amber-400/80 hover:text-amber-300 transition-colors flex items-center gap-1 hover:underline"
-            >
-              <span>Admin Access</span>
-            </a>
           </div>
 
           {/* Right: Copyright & Socials */}

@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, ArrowUpRight, ShieldCheck, Sparkles } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/hooks/useAuth";
+import { Menu, X, ArrowUpRight } from "lucide-react";
 
 const navLinks = [
   { label: "Home", href: "#home" },
@@ -17,8 +15,6 @@ const navLinks = [
 export const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const navigate = useNavigate();
-  const { user } = useAuth();
 
   useEffect(() => {
     const onScroll = () => {
@@ -37,11 +33,6 @@ export const Navbar = () => {
         window.scrollTo({ top: y, behavior: "smooth" });
       }
     }, 150);
-  };
-
-  const goToAdmin = () => {
-    setIsOpen(false);
-    navigate(user ? "/admin" : "/login");
   };
 
   return (
@@ -93,19 +84,6 @@ export const Navbar = () => {
 
           {/* Action CTAs */}
           <div className="hidden md:flex items-center gap-3">
-            <button
-              onClick={goToAdmin}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-1.5 ${
-                user
-                  ? "border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 shadow-sm shadow-amber-500/20"
-                  : "border border-white/10 text-zinc-300 hover:text-amber-300 hover:bg-white/5"
-              }`}
-              data-cursor="Admin"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-              <span>{user ? "Admin Console" : "Admin Access"}</span>
-            </button>
-
             <button
               onClick={() => scrollTo("#contact")}
               className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-mono font-bold uppercase tracking-wider hover:bg-primary/90 transition-all flex items-center gap-1.5 shadow-md shadow-primary/20 hover:scale-105"
@@ -163,14 +141,6 @@ export const Navbar = () => {
               >
                 <span>Let's Work Together</span>
                 <ArrowUpRight className="w-4 h-4" />
-              </button>
-
-              <button
-                onClick={goToAdmin}
-                className="w-full py-3 rounded-xl bg-white/5 border border-white/10 text-muted-foreground text-xs font-mono flex items-center justify-center gap-2"
-              >
-                <ShieldCheck className="w-4 h-4 text-primary" />
-                <span>Admin Portal</span>
               </button>
             </div>
           </motion.div>
